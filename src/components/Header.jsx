@@ -15,7 +15,7 @@ const Header = () => {
             <li><a href="#download">Download</a></li>
             <li><a href="#docs">Docs</a></li>
             <li>
-              <a href="https://github.com" target="_blank" rel="noopener noreferrer">
+              <a href="https://github.com/Ndbeloved/pebbledb-v2" target="_blank" rel="noopener noreferrer">
                 <FaGithub style={{ fontSize: '1.2rem', verticalAlign: 'middle' }} />
               </a>
             </li>
