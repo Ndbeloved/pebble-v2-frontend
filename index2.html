@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pebble - Lightning-Fast SQLite Database Built from Scratch in Go</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Public+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0D0D0D;
+            --secondary: #1A1A1A;
+            --accent: #A78BFA;
+            --accent-dim: #8B5CF6;
+            --accent-dark: #7C3AED;
+            --text: #F5F5F5;
+            --text-dim: #A1A1AA;
+            --surface: #171717;
+            --border: rgba(167, 139, 250, 0.1);
+            --glow: rgba(167, 139, 250, 0.25);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Public Sans', -apple-system, sans-serif;
+            background: var(--primary);
+            color: var(--text);
+            line-height: 1.6;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Animated background grid */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(var(--border) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border) 1px, transparent 1px);
+            background-size: 50px 50px;
+            opacity: 0.3;
+            z-index: 0;
+            animation: gridMove 20s linear infinite;
+        }
+
+        @keyframes gridMove {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+
+        /* Gradient orbs */
+        .orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.2;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .orb-1 {
+            width: 600px;
+            height: 600px;
+            background: var(--accent);
+            top: -300px;
+            right: -200px;
+            animation: float 20s ease-in-out infinite;
+        }
+
+        .orb-2 {
+            width: 500px;
+            height: 500px;
+            background: #7C3AED;
+            bottom: -250px;
+            left: -150px;
+            animation: float 25s ease-in-out infinite reverse;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(50px, -50px) scale(1.1); }
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header */
+        header {
+            padding: 2rem 0;
+            position: relative;
+            z-index: 10;
+        }
+
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--accent);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: transform 0.3s;
+        }
+
+        .logo:hover {
+            transform: scale(1.05);
+        }
+
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #000;
+            box-shadow: 0 0 20px var(--glow);
+        }
+
+        nav ul {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        nav a {
+            color: var(--text-dim);
+            text-decoration: none;
+            transition: color 0.3s;
+            font-size: 0.95rem;
+            font-weight: 500;
+        }
+
+        nav a:hover {
+            color: var(--accent);
+        }
+
+        /* Terminal Section */
+        .terminal-section {
+            position: relative;
+            overflow: hidden;
+            padding: 2rem 0 4rem 0;
+            margin-bottom: 2rem;
+        }
+
+        .terminal-wrapper {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding-left: 2rem;
+            padding-right: 0;
+            position: relative;
+        }
+
+        .terminal {
+            background: #1A1A1A;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            width: calc(100% + 15vw);
+            max-width: none;
+            animation: slideInRight 1s ease-out;
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(100px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .terminal-header {
+            padding: 0.75rem 1rem;
+            background: #0D0D0D;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .terminal-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .terminal-dot:nth-child(1) { background: #FF5F56; }
+        .terminal-dot:nth-child(2) { background: #FFBD2E; }
+        .terminal-dot:nth-child(3) { background: #27C93F; }
+
+        .terminal-title {
+            margin-left: 0.5rem;
+            color: var(--text-dim);
+            font-size: 0.85rem;
+        }
+
+        .terminal-body {
+            padding: 1.5rem;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            line-height: 1.8;
+            color: var(--text);
+            background: #0D0D0D;
+            min-height: 450px;
+        }
+
+        .terminal-line {
+            opacity: 0;
+            margin-bottom: 0.2rem;
+        }
+
+        .terminal-line.visible {
+            opacity: 1;
+        }
+
+        .prompt {
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .sql-keyword {
+            color: #C586C0;
+        }
+
+        .sql-type {
+            color: #4EC9B0;
+        }
+
+        .sql-string {
+            color: #CE9178;
+        }
+
+        .sql-number {
+            color: #B5CEA8;
+        }
+
+        .sql-comment {
+            color: #6A9955;
+        }
+
+        .table-output {
+            color: var(--text-dim);
+        }
+
+        .typing-cursor {
+            display: inline-block;
+            width: 8px;
+            height: 16px;
+            background: var(--accent);
+            margin-left: 2px;
+            animation: blink 1s step-end infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        /* Hero Section */
+        .hero {
+            padding: 6rem 0 4rem;
+            text-align: center;
+            position: relative;
+        }
+
+        .hero-badge {
+            display: inline-block;
+            padding: 0.5rem 1rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 50px;
+            font-size: 0.85rem;
+            color: var(--accent);
+            margin-bottom: 2rem;
+            animation: fadeInDown 0.8s ease-out;
+            font-weight: 500;
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h1 {
+            font-family: 'DM Serif Display', serif;
+            font-size: clamp(2.5rem, 8vw, 5rem);
+            line-height: 1.1;
+            margin-bottom: 1.5rem;
+            background: linear-gradient(135deg, var(--text) 0%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: fadeInUp 0.8s ease-out 0.2s backwards;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .subtitle {
+            font-size: 1.25rem;
+            color: var(--text-dim);
+            max-width: 700px;
+            margin: 0 auto 3rem;
+            animation: fadeInUp 0.8s ease-out 0.4s backwards;
+        }
+
+        /* Download Section */
+        .download-wrapper {
+            padding: 2rem 0 4rem;
+        }
+
+        .download-section {
+            max-width: 700px;
+            margin: 0 auto;
+            animation: fadeInUp 0.8s ease-out 0.6s backwards;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 0;
+            border-bottom: 2px solid var(--border);
+        }
+
+        .tab-button {
+            padding: 1rem 2rem;
+            background: transparent;
+            border: none;
+            color: var(--text-dim);
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+            font-family: 'Public Sans', sans-serif;
+        }
+
+        .tab-button:hover {
+            color: var(--text);
+            background: rgba(167, 139, 250, 0.05);
+        }
+
+        .tab-button.active {
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+        }
+
+        .tab-content {
+            display: none;
+            padding: 2.5rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-top: none;
+            border-radius: 0 0 12px 12px;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.4s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .download-info h3 {
+            font-size: 1.75rem;
+            margin-bottom: 0.5rem;
+            color: var(--text);
+        }
+
+        .platform-desc {
+            color: var(--text-dim);
+            margin-bottom: 2rem;
+        }
+
+        .file-details {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+            border: 1px solid var(--border);
+        }
+
+        .detail-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .detail-item:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            color: var(--text-dim);
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .detail-item code {
+            background: rgba(167, 139, 250, 0.1);
+            padding: 0.25rem 0.75rem;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            color: var(--accent);
+        }
+
+        .detail-item span {
+            color: var(--text);
+        }
+
+        .download-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem 2rem;
+            background: var(--accent);
+            color: #000;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: all 0.3s;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .download-btn:hover {
+            background: var(--accent-dim);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px var(--glow);
+        }
+
+        /* Features Section */
+        .features {
+            padding: 8rem 0;
+            position: relative;
+        }
+
+        .section-title {
+            font-family: 'DM Serif Display', serif;
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            text-align: center;
+            margin-bottom: 4rem;
+            background: linear-gradient(135deg, var(--text) 0%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+        }
+
+        .feature-card {
+            padding: 2.5rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            transition: all 0.3s;
+        }
+
+        .feature-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-4px);
+            box-shadow: 0 8px 30px var(--glow);
+        }
+
+        .feature-icon {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+        }
+
+        .feature-card h3 {
+            font-size: 1.3rem;
+            margin-bottom: 0.75rem;
+            color: var(--text);
+        }
+
+        .feature-card p {
+            color: var(--text-dim);
+            line-height: 1.7;
+        }
+
+        /* Footer */
+        footer {
+            padding: 4rem 0 2rem;
+            border-top: 1px solid var(--border);
+            margin-top: 8rem;
+            text-align: center;
+            color: var(--text-dim);
+        }
+
+        .footer-links {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .footer-links a {
+            color: var(--text-dim);
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+
+        .footer-links a:hover {
+            color: var(--accent);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            nav ul {
+                display: none;
+            }
+
+            .hero {
+                padding: 4rem 0 3rem;
+            }
+
+            .terminal-section {
+                padding: 2rem 0;
+            }
+
+            .terminal-wrapper {
+                padding: 0 1rem;
+            }
+
+            .terminal {
+                width: calc(100% + 20vw);
+            }
+
+            .tab-button {
+                font-size: 0.9rem;
+                padding: 0.75rem 1rem;
+            }
+
+            .features {
+                padding: 4rem 0;
+            }
+        }
+
+        /* Scroll animations */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.6s ease-out;
+        }
+
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+
+    <header>
+        <div class="container">
+            <nav>
+                <a href="#" class="logo">
+                    <div class="logo-icon">P</div>
+                    Pebble
+                </a>
+                <ul>
+                    <li><a href="#features">Features</a></li>
+                    <li><a href="#download">Download</a></li>
+                    <li><a href="#docs">Docs</a></li>
+                    <li><a href="https://github.com" target="_blank">GitHub</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="container">
+                <div class="hero-badge">⚡ Built from scratch in Go</div>
+                <h1>A Modern SQLite Database<br>Built from First Principles</h1>
+                <p class="subtitle">
+                    An open-source lightweight database built in Go.
+                    Single-file databases, full SQL support, zero dependencies.
+                </p>
+            </div>
+        </section>
+
+        <!-- Terminal Demo Section -->
+        <section class="terminal-section">
+            <div class="terminal-wrapper">
+                <div class="terminal">
+                    <div class="terminal-header">
+                        <div class="terminal-dot"></div>
+                        <div class="terminal-dot"></div>
+                        <div class="terminal-dot"></div>
+                        <span class="terminal-title">terminal — pebble</span>
+                    </div>
+                    <div class="terminal-body" id="terminal-body">
+                        <!-- Content will be dynamically generated -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="download-wrapper">
+            <div class="container">
+
+                <div id="download" class="download-section">
+                    <div class="tabs">
+                        <button class="tab-button active" data-tab="windows" onclick="switchTab('windows')">
+                            🪟 Windows
+                        </button>
+                        <button class="tab-button" data-tab="linux" onclick="switchTab('linux')">
+                            🐧 Linux
+                        </button>
+                        <button class="tab-button" data-tab="macos" onclick="switchTab('macos')">
+                            🍎 macOS
+                        </button>
+                    </div>
+
+                    <div class="tab-content active" id="windows-content">
+                        <div class="download-info">
+                            <h3>Windows x64</h3>
+                            <p class="platform-desc">Native support for Windows 10 and 11</p>
+                            <div class="file-details">
+                                <div class="detail-item">
+                                    <span class="detail-label">File:</span>
+                                    <code>pebble-windows-amd64-v1.0.0.zip</code>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Size:</span>
+                                    <span>~8.2 MB</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Architecture:</span>
+                                    <span>x64</span>
+                                </div>
+                            </div>
+                            <a href="#" class="download-btn" onclick="downloadFile('windows'); return false;">
+                                <svg width="20" height="20" viewBox="0 0 16 16" fill="none">
+                                    <path d="M8 12L3 7L4.4 5.6L7 8.2V0H9V8.2L11.6 5.6L13 7L8 12Z" fill="currentColor"/>
+                                    <path d="M0 14H16V16H0V14Z" fill="currentColor"/>
+                                </svg>
+                                Download for Windows
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="linux-content">
+                        <div class="download-info">
+                            <h3>Linux x64</h3>
+                            <p class="platform-desc">Compatible with all major Linux distributions</p>
+                            <div class="file-details">
+                                <div class="detail-item">
+                                    <span class="detail-label">File:</span>
+                                    <code>pebble-linux-amd64-v1.0.0.tar.gz</code>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Size:</span>
+                                    <span>~7.8 MB</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Architecture:</span>
+                                    <span>x64</span>
+                                </div>
+                            </div>
+                            <a href="#" class="download-btn" onclick="downloadFile('linux'); return false;">
+                                <svg width="20" height="20" viewBox="0 0 16 16" fill="none">
+                                    <path d="M8 12L3 7L4.4 5.6L7 8.2V0H9V8.2L11.6 5.6L13 7L8 12Z" fill="currentColor"/>
+                                    <path d="M0 14H16V16H0V14Z" fill="currentColor"/>
+                                </svg>
+                                Download for Linux
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="macos-content">
+                        <div class="download-info">
+                            <h3>macOS Universal</h3>
+                            <p class="platform-desc">Universal binary for Intel and Apple Silicon</p>
+                            <div class="file-details">
+                                <div class="detail-item">
+                                    <span class="detail-label">File:</span>
+                                    <code>pebble-darwin-universal-v1.0.0.tar.gz</code>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Size:</span>
+                                    <span>~15.4 MB</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Architecture:</span>
+                                    <span>Universal (Intel + ARM)</span>
+                                </div>
+                            </div>
+                            <a href="#" class="download-btn" onclick="downloadFile('macos'); return false;">
+                                <svg width="20" height="20" viewBox="0 0 16 16" fill="none">
+                                    <path d="M8 12L3 7L4.4 5.6L7 8.2V0H9V8.2L11.6 5.6L13 7L8 12Z" fill="currentColor"/>
+                                    <path d="M0 14H16V16H0V14Z" fill="currentColor"/>
+                                </svg>
+                                Download for macOS
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="features" class="features">
+            <div class="container">
+                <h2 class="section-title reveal">Built for Performance</h2>
+                <div class="features-grid">
+                    <div class="feature-card reveal">
+                        <div class="feature-icon">📄</div>
+                        <h3>Single File Database</h3>
+                        <p>Your entire database in one portable file. No server setup, no configuration hassle.</p>
+                    </div>
+
+                    <div class="feature-card reveal">
+                        <div class="feature-icon">💬</div>
+                        <h3>Full SQL Support</h3>
+                        <p>Standard SQL syntax with SELECT, INSERT, UPDATE, DELETE, JOINs, and transactions.</p>
+                    </div>
+
+                    <div class="feature-card reveal">
+                        <div class="feature-icon">🐹</div>
+                        <h3>Pure Go Implementation</h3>
+                        <p>Built from scratch in Go with no CGO dependencies. Cross-compile to any platform.</p>
+                    </div>
+
+                    <div class="feature-card reveal">
+                        <div class="feature-icon">⚡</div>
+                        <h3>Blazing Fast</h3>
+                        <p>Optimized query execution and indexing for maximum throughput with minimal overhead.</p>
+                    </div>
+
+                    <div class="feature-card reveal">
+                        <div class="feature-icon">🔒</div>
+                        <h3>ACID Transactions</h3>
+                        <p>Full transaction support with atomicity, consistency, isolation, and durability guarantees.</p>
+                    </div>
+
+                    <div class="feature-card reveal">
+                        <div class="feature-icon">📦</div>
+                        <h3>Zero Dependencies</h3>
+                        <p>Single binary with everything included. Just download and run—no external libraries needed.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <div class="footer-links">
+                <a href="#docs">Documentation</a>
+                <a href="https://github.com" target="_blank">GitHub</a>
+                <a href="#license">License</a>
+                <a href="#contributing">Contributing</a>
+            </div>
+            <p>&copy; 2026 Pebble. Open source under MIT License.</p>
+        </div>
+    </footer>
+
+    <script>
+        // Terminal animation
+        const terminalLines = [
+            { type: 'text', content: '<span style="color: #4EC9B0;">$</span> <span style="color: #DCDCAA;">pebble</span> mydata.db', delay: 0 },
+            { type: 'text', content: '<span style="color: var(--text-dim);">Pebble v1.0.0 - SQLite Database</span>', delay: 800 },
+            { type: 'text', content: '<span style="color: var(--text-dim);">Type ".help" for usage hints.</span>', delay: 1200 },
+            { type: 'text', content: '', delay: 1400 },
+            { 
+                type: 'multiline', 
+                lines: [
+                    '<span class="prompt">pebble></span> <span class="sql-keyword">CREATE TABLE</span> users (',
+                    '<span class="prompt">    ...></span>   id <span class="sql-type">INTEGER</span> <span class="sql-keyword">PRIMARY KEY</span>,',
+                    '<span class="prompt">    ...></span>   name <span class="sql-type">TEXT</span> <span class="sql-keyword">NOT NULL</span>,',
+                    '<span class="prompt">    ...></span>   email <span class="sql-type">TEXT</span> <span class="sql-keyword">UNIQUE</span>',
+                    '<span class="prompt">    ...></span> );'
+                ],
+                delay: 1600,
+                speed: 150
+            },
+            { type: 'text', content: '', delay: 500 },
+            { 
+                type: 'multiline', 
+                lines: [
+                    '<span class="prompt">pebble></span> <span class="sql-keyword">INSERT INTO</span> users <span class="sql-keyword">VALUES</span>',
+                    '<span class="prompt">    ...></span>   (<span class="sql-number">1</span>, <span class="sql-string">\'Alice Johnson\'</span>, <span class="sql-string">\'alice@example.com\'</span>),',
+                    '<span class="prompt">    ...></span>   (<span class="sql-number">2</span>, <span class="sql-string">\'Bob Smith\'</span>, <span class="sql-string">\'bob@example.com\'</span>);'
+                ],
+                delay: 500,
+                speed: 150
+            },
+            { type: 'text', content: '<span class="sql-comment">-- Inserted 2 rows</span>', delay: 500 },
+            { type: 'pause', delay: 2000 }  // Pause before restarting
+        ];
+
+        function typeTerminal() {
+            const terminalBody = document.getElementById('terminal-body');
+            let currentDelay = 0;
+
+            terminalLines.forEach((item, index) => {
+                if (item.type === 'multiline') {
+                    item.lines.forEach((line, lineIndex) => {
+                        setTimeout(() => {
+                            const lineDiv = document.createElement('div');
+                            lineDiv.className = 'terminal-line';
+                            lineDiv.innerHTML = line;
+                            terminalBody.appendChild(lineDiv);
+                            setTimeout(() => lineDiv.classList.add('visible'), 50);
+                        }, currentDelay);
+                        currentDelay += item.speed || 100;
+                    });
+                    currentDelay += item.delay;
+                } else if (item.type === 'pause') {
+                    currentDelay += item.delay;
+                    setTimeout(() => {
+                        // Clear command
+                        const clearLine = document.createElement('div');
+                        clearLine.className = 'terminal-line';
+                        clearLine.innerHTML = '<span class="prompt">pebble></span> clear';
+                        terminalBody.appendChild(clearLine);
+                        setTimeout(() => clearLine.classList.add('visible'), 50);
+                        
+                        // Clear terminal and restart
+                        setTimeout(() => {
+                            terminalBody.innerHTML = '';
+                            typeTerminal();
+                        }, 800);
+                    }, currentDelay);
+                } else {
+                    setTimeout(() => {
+                        const lineDiv = document.createElement('div');
+                        lineDiv.className = 'terminal-line';
+                        lineDiv.innerHTML = item.content;
+                        terminalBody.appendChild(lineDiv);
+                        setTimeout(() => lineDiv.classList.add('visible'), 50);
+                    }, currentDelay);
+                    currentDelay += item.delay;
+                }
+            });
+        }
+
+        // Start terminal animation when page loads
+        window.addEventListener('load', () => {
+            setTimeout(typeTerminal, 500);
+        });
+
+        // Tab switching functionality
+        function switchTab(tab) {
+            // Remove active class from all buttons and contents
+            document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            // Add active class to selected tab
+            document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+            document.getElementById(`${tab}-content`).classList.add('active');
+        }
+
+        // Download functionality
+        function downloadFile(platform) {
+            const downloads = {
+                'linux': 'pebble-linux-amd64-v1.0.0.tar.gz',
+                'windows': 'pebble-windows-amd64-v1.0.0.zip',
+                'macos': 'pebble-darwin-universal-v1.0.0.tar.gz'
+            };
+            
+            alert(`Downloading ${downloads[platform]}...\n\nIn production, this would download the actual binary.`);
+        }
+
+        // Scroll reveal animations
+        const reveals = document.querySelectorAll('.reveal');
+        
+        const revealOnScroll = () => {
+            reveals.forEach(element => {
+                const elementTop = element.getBoundingClientRect().top;
+                const windowHeight = window.innerHeight;
+                
+                if (elementTop < windowHeight - 100) {
+                    element.classList.add('active');
+                }
+            });
+        };
+
+        window.addEventListener('scroll', revealOnScroll);
+        revealOnScroll();
+    </script>
+</body>
+</html>
